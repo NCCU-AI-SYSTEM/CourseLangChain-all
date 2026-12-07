@@ -4,6 +4,8 @@
 
 日常操作與疑難排解見 [OPERATIONS.md](OPERATIONS.md)。
 
+上線紀錄見 [CHANGELOG.md](CHANGELOG.md)，部署相關的決定與理由見 [docs/decisions/](docs/decisions/README.md)。
+
 ## 需要什麼
 
 - Linux 主機，docker 與 docker compose 2.20 以上（GPU 模式要 2.30 以上），git、curl、openssl、awk。主機上不用裝 Python 或 jq。
