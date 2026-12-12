@@ -274,7 +274,7 @@ log 只有 stdout（json-file，50m×3，容器重建時清空）。`LLM_LOG=inf
 ```bash
 docker exec nccu-web curl -s http://nccu-assistant:8001/config      # {"live_available":false,"snapshot_date":"…"}
 docker exec nccu-web curl -s http://nccu-assistant:8001/ready       # ready: true 與各項檢查
-curl -s http://127.0.0.1:18090/assistant-api/config                  # 經 gateway；gateway 還沒換成新版時是 503
+curl -s http://127.0.0.1:18090/assistant-api/config                  # 經 gateway：同一個 JSON；助手停了是 502
 ```
 
 問一題（SSE，最後一行是 `SPECIAL_END_TOKEN`）：
