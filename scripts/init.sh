@@ -146,6 +146,10 @@ env_problems() {
   case "$(env_get SEARCH_DEVICE)" in ""|auto|cuda|cpu) ;; *) echo "SEARCH_DEVICE must be auto, cuda or cpu" ;; esac
   case "$(env_get SEARCH_RERANK)" in ""|auto|on|off) ;; *) echo "SEARCH_RERANK must be auto, on or off" ;; esac
   case "$(env_get DEMO_CACHE)" in ""|on|off) ;; *) echo "DEMO_CACHE must be on or off" ;; esac
+  # 跟後端一樣先去頭尾空白、轉小寫(後端 paths.py 的 _on_off 接受 " ON ")
+  local stream
+  stream="$(env_get STREAM_ANSWER | tr '[:upper:]' '[:lower:]' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+  case "$stream" in ""|on|off) ;; *) echo "STREAM_ANSWER must be on or off" ;; esac
   # 跟後端一樣先去頭尾空白、轉小寫再比(後端 paths.py 接受 " None ")
   local effort
   effort="$(env_get BRAIN_REASONING_EFFORT | tr '[:upper:]' '[:lower:]' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"

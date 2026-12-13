@@ -530,6 +530,16 @@ eq "$(grep -c '^BRAIN_REASONING_EFFORT must be' <<<"$(env_problems)")" 1 "BRAIN_
 app_env="$(awk '/^  nccu-app:/{on=1; next} on && /^  [a-z]/{exit} on' "$HERE/../compose.yml")"
 eq "$(grep -c '^      BRAIN_REASONING_EFFORT: ${BRAIN_REASONING_EFFORT:-}$' <<<"$app_env")" 1 "passed to nccu-app (and nccu-demo-cache through &app-env), blank by default"
 
+section "env_problems: the answer streaming switch"
+for v in on off ON " on " ""; do
+  printf "${pbase}STREAM_ANSWER=$v\n" > "$ENV_FILE"
+  eq "$(env_problems)" "" "STREAM_ANSWER='$v': no problems (trimmed and lower-cased like the backend)"
+done
+printf "${pbase}STREAM_ANSWER=yes\n" > "$ENV_FILE"
+eq "$(grep -c '^STREAM_ANSWER must be' <<<"$(env_problems)")" 1 "STREAM_ANSWER=yes reported (the backend would refuse to start)"
+app_env="$(awk '/^  nccu-app:/{on=1; next} on && /^  [a-z]/{exit} on' "$HERE/../compose.yml")"
+eq "$(grep -c '^      STREAM_ANSWER: ${STREAM_ANSWER:-off}$' <<<"$app_env")" 1 "passed to nccu-app, off by default"
+
 section "env_problems: the planner endpoint is required"
 printf "OPENAI_BASE_URL=x\nOPENAI_MODEL=y\nDATA_SOURCE=/d\nHF_CACHE_DIR=/h\nCOMPOSE_PROJECT_NAME=nccu-test\nPLANNER_BASE_URL=\n" > "$ENV_FILE"
 probs="$(env_problems)"

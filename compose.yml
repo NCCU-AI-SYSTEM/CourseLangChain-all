@@ -87,6 +87,8 @@ services:
       OPENAI_MODEL: ${OPENAI_MODEL:?OPENAI_MODEL 未設定}
       # Brain 的 thinking（reasoning_effort）：空白 = 不送，端點預設；none 關掉 thinking，回答快很多
       BRAIN_REASONING_EFFORT: ${BRAIN_REASONING_EFFORT:-}
+      # 答案邊生成邊顯示（on / off，預設 off）：生成中先送過了送出閘門的草稿，最終答案照樣經過完整核對後整段取代
+      STREAM_ANSWER: ${STREAM_ANSWER:-off}
       LANGFUSE_PUBLIC_KEY: ""
       LANGFUSE_SECRET_KEY: ""
       # 課程檢索（後端 course_search）。舊名稱 V4_*、SEARCH_BACKEND、PLANNER 留在 .env 時 init 會停下；
