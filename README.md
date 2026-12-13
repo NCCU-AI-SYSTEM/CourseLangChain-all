@@ -62,6 +62,7 @@ scp -r <部署主機>:<放成品的資料夾>/115-1_20261208-1050 /data/nccu-rel
 | `ASK_MAX_CONCURRENT`、`ASK_MAX_QUEUE` | `1`、`10` | 同時跑 Brain Agent 的上限（對齊 Brain 主機的 `OLLAMA_NUM_PARALLEL`）與排隊上限 |
 | `DEMO_CACHE` | `off` | 示範題快取，展期才開（見 OPERATIONS.md） |
 | `STREAM_ANSWER` | `off` | 答案邊生成邊顯示：草稿先送、最終答案核對後取代（見 OPERATIONS.md） |
+| `GUESTBOOK` | `off` | 專題展留言板，展期才開，展後移除（見 OPERATIONS.md） |
 | `BRAIN_REASONING_EFFORT` | 空白（預設）、`none`、`low`、`medium`、`high` | Brain 的 thinking。空白不送，用端點預設；`none` 關掉，回答快很多（見 OPERATIONS.md） |
 | `SEARCH_DEVICE`、`SEARCH_RERANK` | `auto`（預設） | e5 在 GPU 或 CPU；沒有 GPU 時自動用 CPU、不重排，也不下載重排模型 |
 | `OPENAI_BASE_URL`、`OPENAI_MODEL`、`OPENAI_API_KEY` | 任何 OpenAI 相容端點 | Brain Agent 用的模型 |

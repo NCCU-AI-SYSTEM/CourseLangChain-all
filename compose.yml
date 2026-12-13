@@ -123,6 +123,10 @@ services:
       # 快取檔在 state/demo_cache，這裡唯讀、只重播；錄製用下面的 nccu-demo-cache（見 OPERATIONS.md）
       DEMO_CACHE: ${DEMO_CACHE:-off}
       DEMO_CACHE_DIR: /state/demo_cache
+      # 專題展留言板（on / off，預設 off，展後移除）：off 時 /api/guestbook 回 404、首頁不顯示。
+      # 留言存在 /logs/guestbook.jsonl（state/logs/app）；隱藏留言要 X-Admin-Token 對上 ADMIN_TOKEN（空 = 一律 403）
+      GUESTBOOK: ${GUESTBOOK:-off}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
       MOODLE_MCP_URL: ${MOODLE_MCP_URL:-}
       # Moodle MCP 工具的白名單（逗號分隔）；空白就用後端 tools/mcp_tools.py 的預設名單（只有唯讀工具）
       MOODLE_TOOL_ALLOWLIST: ${MOODLE_TOOL_ALLOWLIST:-}

@@ -150,6 +150,7 @@ env_problems() {
   local stream
   stream="$(env_get STREAM_ANSWER | tr '[:upper:]' '[:lower:]' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
   case "$stream" in ""|on|off) ;; *) echo "STREAM_ANSWER must be on or off" ;; esac
+  case "$(env_get GUESTBOOK)" in ""|on|off) ;; *) echo "GUESTBOOK must be on or off" ;; esac
   # 跟後端一樣先去頭尾空白、轉小寫再比(後端 paths.py 接受 " None ")
   local effort
   effort="$(env_get BRAIN_REASONING_EFFORT | tr '[:upper:]' '[:lower:]' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"

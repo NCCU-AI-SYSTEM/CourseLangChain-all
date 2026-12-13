@@ -100,6 +100,16 @@ nvidia-smi
 - 換資料包或學期後舊快取自動失效（快取鍵含 contract 版本、學期與成品雜湊），要再跑一次 rebuild。
 - 展期結束改回 `DEMO_CACHE=off`；`state/demo_cache/` 可留著，關閉時不讀。
 
+## 專題展留言板
+
+- `.env` 設 `GUESTBOOK=on` 後 `./deploy.sh up`（或 update）讓 app 重建。首頁出現「留言給我們」按鈕與留言牆（跑馬燈與泡泡，約 10 秒更新一次）；兩個助手頁沒有任何留言元件。`GUESTBOOK=off`（預設）時 `/api/guestbook` 全部回 404，前端探測到 404 就完全不顯示。
+- 留言存在 `state/logs/app/guestbook.jsonl`（容器內 `/logs/guestbook.jsonl`，app 只有這個目錄可寫）。一行一筆，`msg` 是留言（IP 與 session 只存雜湊），`hide` 是隱藏或取消隱藏的紀錄；重啟後從檔案還原。最多 2000 則。
+- 限制：暱稱最多 12 字、留言最多 60 字；同一 session 30 秒 1 則、最多 5 則；同一 IP 10 分鐘 10 則；全站 5 分鐘 40 則。IP 取 `X-Forwarded-For` 由右往左第一個公開位址（gateway 的 nginx 把真正來源加在最右邊，用戶端自己偽造的值在左邊）。網址、HTML 標籤、攻擊字串與常見中英文髒話會被擋，回「這則留言無法顯示」。
+- 下架一則留言（需要 `.env` 的 `ADMIN_TOKEN`；沒設一律 403）：
+  `curl -s -X POST -H "X-Admin-Token: $ADMIN_TOKEN" http://127.0.0.1:<gateway 埠>/api/guestbook/<id>/hide`（`unhide` 取消）。
+  列出全部含已隱藏的：`curl -s -H "X-Admin-Token: $ADMIN_TOKEN" .../api/guestbook/admin`。id 在這個列表裡，也可以直接看 `guestbook.jsonl`。
+- 展後移除：`.env` 改回 `GUESTBOOK=off` 後重建 app，首頁與 API 立即消失；`guestbook.jsonl` 想留就留、想刪就刪。要連程式一起拿掉：後端刪 `routers/guestbook.py`、`utils/guestbook.py`、`tests/test_guestbook.py` 與 `app.py` 裡的 `include_router` 那兩行；前端刪 `src/components/guestbook/`、`src/composables/useGuestbook.ts` 與 `Landing.vue` 裡的幾行；這個 repo 刪 `compose.yml` 的 `GUESTBOOK`、`ADMIN_TOKEN` 兩行與本節。
+
 ## Brain 的 thinking
 
 - `.env` 的 `BRAIN_REASONING_EFFORT` 空白時不送 `reasoning_effort`，gemma4 照 ollama 預設先 thinking 再回答。設 `none` 關掉 thinking：回答快很多，Brain 主機每題佔用的時間也跟著縮短，排隊的人等得比較少。上線前用固定題比過工具選擇與輸出核對結果。

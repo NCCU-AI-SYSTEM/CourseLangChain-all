@@ -510,11 +510,11 @@ probs="$(env_problems)"
 eq "$(grep -c '^PLANNER_TIMEOUT' <<<"$probs")|$(grep -c '^PLANNER_EXTRA must be a JSON object' <<<"$probs")" "0|1" "1.5 seconds fine; broken JSON reported"
 
 section "env_problems: the Brain queue and the demo cache switch"
-printf "${pbase}ASK_MAX_CONCURRENT=2\nASK_MAX_QUEUE=0\nDEMO_CACHE=on\n" > "$ENV_FILE"
+printf "${pbase}ASK_MAX_CONCURRENT=2\nASK_MAX_QUEUE=0\nDEMO_CACHE=on\nGUESTBOOK=on\n" > "$ENV_FILE"
 eq "$(env_problems)" "" "valid values (MAX_QUEUE 0, DEMO_CACHE on): no problems"
-printf "${pbase}ASK_MAX_CONCURRENT=0\nASK_MAX_QUEUE=x\nDEMO_CACHE=yes\n" > "$ENV_FILE"
+printf "${pbase}ASK_MAX_CONCURRENT=0\nASK_MAX_QUEUE=x\nDEMO_CACHE=yes\nGUESTBOOK=maybe\n" > "$ENV_FILE"
 probs="$(env_problems)"
-for key in ASK_MAX_CONCURRENT ASK_MAX_QUEUE DEMO_CACHE; do
+for key in ASK_MAX_CONCURRENT ASK_MAX_QUEUE DEMO_CACHE GUESTBOOK; do
   eq "$(grep -c "^$key must be" <<<"$probs")" 1 "$key out of range or malformed"
 done
 
