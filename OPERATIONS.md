@@ -91,6 +91,15 @@ nvidia-smi
    - `up` 時舊的 compose 會照 snapshot 裡舊 init 寫的 planner profile 重新建 nccu-ollama。回滾不會跑 `./deploy.sh models`：e4b 要還在 `OLLAMA_DIR`，不在的話 nccu-ollama 起得來，但規劃器每題都失敗，舊版會改用原句與規則搜尋（舊版的行為），要補就在回滾後跑一次 `./deploy.sh models`。ollama 映像（compose 釘了 digest）不在時，`up` 會重新下載，主機要能連外。
 5. 新版穩定、確定不會再回滾到有 nccu-ollama 的版本之後，才手動清掉：`.env` 的 `OLLAMA_DIR` 行、`OLLAMA_DIR` 指的目錄（e4b 約 6.6 GB）、`docker image rm` 舊的 ollama 映像。
 
+## 排隊與示範題快取
+
+- Brain 主機一次只算一個請求。後端同時最多跑 `ASK_MAX_CONCURRENT` 題（預設 1），其他人先進先出排隊，畫面顯示前面還有幾人、約幾秒；已有 `ASK_MAX_QUEUE` 個在排隊（預設 10）時回「目前使用的人比較多，請稍後再試。」。Brain 主機改了 `OLLAMA_NUM_PARALLEL` 時，這裡跟著改。關分頁、按停止、斷線都會立刻讓出名額。`/api/health` 的 `ask` 看執行中、排隊中與平均秒數。
+- 示範題快取：`.env` 設 `DEMO_CACHE=on` 後 `./deploy.sh up`（或 update）讓 app 重建。對話第一輪問示範題（後端 `ops/demo_questions.txt`）就重播 `state/demo_cache/` 裡錄好的回答，約 4 秒，不呼叫 Brain 與規劃器、不排隊；首頁多出示範題按鈕。有上傳修課資料、連了 Moodle、課表有課，或第二輪以後，照常回答。nccu-app 唯讀掛載這個目錄，只重播；沒有快取的題目照常回答，不會錄。
+- 產生快取用一次性容器 nccu-demo-cache（app 映像、app 的整組設定，快取目錄可寫；GPU 機器上一樣用 GPU，多佔約 3 GiB VRAM，跑完就釋放）。會呼叫 Brain 與規劃器，每題一次，一次最多 12 題，啟動時要先載入檢索約一兩分鐘。先確認沒有人在用、Brain 主機沒有其他工作（它有自己的排隊，不會排在線上請求後面），再跑：
+  `docker compose run --rm nccu-demo-cache rebuild`（`--only 2,5` 只重錄幾題）；`docker compose run --rm nccu-demo-cache list` 看每題有沒有快取，`clear` 全刪。答案出錯或被核對更正的那題不會存，輸出的 log 有 `demo cache recording` 與原因。錄完不用重啟 nccu-app，下一個請求就讀得到。
+- 換資料包或學期後舊快取自動失效（快取鍵含 contract 版本、學期與成品雜湊），要再跑一次 rebuild。
+- 展期結束改回 `DEMO_CACHE=off`；`state/demo_cache/` 可留著，關閉時不讀。
+
 ## 資料成品
 
 ```bash
@@ -178,6 +187,8 @@ error log 只留 `crit` 以上。nginx 在 `error` 等級記上游錯誤（連�
 |---|---|---|
 | `status` 502 | 連不上 nccu-app（容器停了、重建中），或後端回到一半斷線 | `docker compose ps nccu-app`；用同一個 `request_id` 在 `docker compose logs --tail 200 nccu-app` 找，找不到就是請求沒進到後端 |
 | `status` 504 | 後端超過 nginx 的讀取逾時（`proxy_read_timeout` 900 秒） | nccu-app 的 log；`AGENT_TIMEOUT_SEC` 不要大於這個值 |
+
+gateway 到 nccu-app 的連線會重用（`gateway/nginx.conf` 最上面的 `upstream nccu_app`，`keepalive`）。`proxy_pass` 帶變數時 nginx 每個請求新開一條 TCP，持續 800 req/s 以上會把暫用埠耗盡，`/api/*` 間歇 502（2026/12/14 發生過）。upstream 的 `server ... resolve` 讓 nginx 啟動時不解析名稱，所以 nccu-app 沒起來時 gateway 照樣啟動；app 重建後也會重新解析（`resolver_timeout 2s` 讓「啟動時 app 還不存在」的情況很快就跟上，不加要等將近 30 秒）。`keepalive_timeout 4s` 要小於 uvicorn 的 `timeout_keep_alive`（5 秒）。`/assistant-api/` 仍是變數寫法，沒有重用連線。
 
 真的需要 nginx 的錯誤原文時，只在測試組把 `error_log` 暫時改成 `error`，查完改回並重建該組；不要在正式組改，因為 `docker logs` 無法只刪掉其中幾行。
 

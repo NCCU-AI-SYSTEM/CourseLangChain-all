@@ -211,6 +211,7 @@ eq "$(mode "$ROOT/state")" 700 "state/ itself owner only"
 eq "$(mode "$ROOT/state/contract")" 755 "state/contract readable by uid 10001"
 eq "$(mode "$ROOT/state/hf")" 755 "new HF cache readable"
 eq "$(mode "$ROOT/state/releases")" 700 "release copies owner only"
+eq "$(mode "$ROOT/state/demo_cache")" 700 "demo cache owner only (the app writes it as the deploy account)"
 
 section "state/logs/app: the app writes there as the deploy account, nobody else gets in"
 (
@@ -227,6 +228,16 @@ app_block="$(awk '/^  nccu-app:/{on=1; print; next} on && /^  [a-z]/{exit} on' "
 eq "$(grep -c '^    user: "${HOST_UID:?HOST_UID 未設定}:${HOST_GID:?HOST_GID 未設定}"$' <<<"$app_block")" 1 "user: HOST_UID:HOST_GID"
 mounts="$(awk '/^    volumes:/{on=1; next} on && /^    [a-z]/{on=0} on && /^      - /{sub(/^      - /, ""); print}' <<<"$app_block")"
 eq "$(grep -v ':ro$' <<<"$mounts")" "./state/logs/app:/logs" "every other mount is read-only"
+eq "$(grep -c '^./state/demo_cache:/state/demo_cache:ro$' <<<"$mounts")" 1 "demo cache read-only in the app (replay only)"
+
+section "compose: nccu-demo-cache records the demo cache, the only writer of state/demo_cache"
+dc_block="$(awk '/^  nccu-demo-cache:/{on=1; print; next} on && /^  [a-z]/{exit} on' "$HERE/../compose.yml")"
+dc_mounts="$(awk '/^    volumes:/{on=1; next} on && /^    [a-z]/{on=0} on && /^      - /{sub(/^      - /, ""); print}' <<<"$dc_block")"
+eq "$(grep -v ':ro$' <<<"$dc_mounts")" "./state/demo_cache:/state/demo_cache" "only the demo cache is writable"
+eq "$(grep -c '^    profiles: \[ops\]$' <<<"$dc_block")|$(grep -c '^    user: "${HOST_UID:?HOST_UID 未設定}:${HOST_GID:?HOST_GID 未設定}"$' <<<"$dc_block")" "1|1" "one-off (ops profile), runs as the deploy account"
+eq "$(grep -c 'aliases' <<<"$dc_block")|$(grep -c '^    ports:' <<<"$dc_block")" "0|0" "no network alias, no published port"
+eq "$(grep -cE '^      <<: \*app-env$' <<<"$dc_block")|$(grep -c '^    environment: &app-env$' <<<"$app_block")" "1|1" "the app's settings, so the recording uses the same Brain, planner and search"
+eq "$(grep -c '^  nccu-demo-cache:$' "$HERE/../compose.gpu.yml")" 1 "GPU on GPU hosts, like the app"
 eq "$(grep -c '/hf:ro$' <<<"$mounts")" 1 "HF cache mounted at /hf"
 eq "$(grep -cE '^      (HOME: /tmp|HF_HOME: /hf|HF_HUB_OFFLINE: "1")$' <<<"$app_block")" 3 "HOME=/tmp, HF_HOME=/hf, offline"
 eq "$(grep -cE '^      USER: [a-z]' <<<"$app_block")" 1 "USER set: the uid has no passwd entry and torch calls getpass.getuser()"
@@ -497,6 +508,15 @@ done
 printf "${pbase}PLANNER_TIMEOUT=1.5\nPLANNER_EXTRA={not json\n" > "$ENV_FILE"
 probs="$(env_problems)"
 eq "$(grep -c '^PLANNER_TIMEOUT' <<<"$probs")|$(grep -c '^PLANNER_EXTRA must be a JSON object' <<<"$probs")" "0|1" "1.5 seconds fine; broken JSON reported"
+
+section "env_problems: the Brain queue and the demo cache switch"
+printf "${pbase}ASK_MAX_CONCURRENT=2\nASK_MAX_QUEUE=0\nDEMO_CACHE=on\n" > "$ENV_FILE"
+eq "$(env_problems)" "" "valid values (MAX_QUEUE 0, DEMO_CACHE on): no problems"
+printf "${pbase}ASK_MAX_CONCURRENT=0\nASK_MAX_QUEUE=x\nDEMO_CACHE=yes\n" > "$ENV_FILE"
+probs="$(env_problems)"
+for key in ASK_MAX_CONCURRENT ASK_MAX_QUEUE DEMO_CACHE; do
+  eq "$(grep -c "^$key must be" <<<"$probs")" 1 "$key out of range or malformed"
+done
 
 section "env_problems: the planner endpoint is required"
 printf "OPENAI_BASE_URL=x\nOPENAI_MODEL=y\nDATA_SOURCE=/d\nHF_CACHE_DIR=/h\nCOMPOSE_PROJECT_NAME=nccu-test\nPLANNER_BASE_URL=\n" > "$ENV_FILE"
