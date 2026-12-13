@@ -146,6 +146,10 @@ env_problems() {
   case "$(env_get SEARCH_DEVICE)" in ""|auto|cuda|cpu) ;; *) echo "SEARCH_DEVICE must be auto, cuda or cpu" ;; esac
   case "$(env_get SEARCH_RERANK)" in ""|auto|on|off) ;; *) echo "SEARCH_RERANK must be auto, on or off" ;; esac
   case "$(env_get DEMO_CACHE)" in ""|on|off) ;; *) echo "DEMO_CACHE must be on or off" ;; esac
+  # 跟後端一樣先去頭尾空白、轉小寫再比(後端 paths.py 接受 " None ")
+  local effort
+  effort="$(env_get BRAIN_REASONING_EFFORT | tr '[:upper:]' '[:lower:]' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+  case "$effort" in ""|none|low|medium|high) ;; *) echo "BRAIN_REASONING_EFFORT must be none, low, medium or high (blank = endpoint default)" ;; esac
   [[ -n "$(env_get OPENAI_BASE_URL)" ]] || echo "OPENAI_BASE_URL is empty (Brain Agent endpoint)"
   [[ -n "$(env_get OPENAI_MODEL)" ]] || echo "OPENAI_MODEL is empty"
   [[ -n "$(env_get PLANNER_BASE_URL)" ]] || echo "PLANNER_BASE_URL is empty (the planner's endpoint; the address lives only in this .env)"

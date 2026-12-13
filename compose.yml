@@ -85,6 +85,8 @@ services:
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:?OPENAI_BASE_URL 未設定}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:?OPENAI_MODEL 未設定}
+      # Brain 的 thinking（reasoning_effort）：空白 = 不送，端點預設；none 關掉 thinking，回答快很多
+      BRAIN_REASONING_EFFORT: ${BRAIN_REASONING_EFFORT:-}
       LANGFUSE_PUBLIC_KEY: ""
       LANGFUSE_SECRET_KEY: ""
       # 課程檢索（後端 course_search）。舊名稱 V4_*、SEARCH_BACKEND、PLANNER 留在 .env 時 init 會停下；

@@ -100,6 +100,12 @@ nvidia-smi
 - 換資料包或學期後舊快取自動失效（快取鍵含 contract 版本、學期與成品雜湊），要再跑一次 rebuild。
 - 展期結束改回 `DEMO_CACHE=off`；`state/demo_cache/` 可留著，關閉時不讀。
 
+## Brain 的 thinking
+
+- `.env` 的 `BRAIN_REASONING_EFFORT` 空白時不送 `reasoning_effort`，gemma4 照 ollama 預設先 thinking 再回答。設 `none` 關掉 thinking：回答快很多，Brain 主機每題佔用的時間也跟著縮短，排隊的人等得比較少。上線前用固定題比過工具選擇與輸出核對結果。
+- 切換：改 `.env` 後 `./deploy.sh init`，再 `./deploy.sh up` 讓 nccu-app 重建（重建期間 app 暫時不能用）。值打錯時 init 會列出問題，後端也會拒絕啟動。改回空白就是原本的行為。
+- 示範題快取存的是錄製當時的回答，切換後不必重錄；想讓快取的措辭也一致再重錄。
+
 ## 資料成品
 
 ```bash
