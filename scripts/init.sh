@@ -61,6 +61,11 @@ fill_defaults() {
     env_set POSTGRES_PASSWORD "$(openssl rand -hex 24)"
     log "generated POSTGRES_PASSWORD"
   fi
+  # the admin page's token (session transcripts, guestbook moderation); rotating it only logs admins out
+  if [[ -z "$(env_get ADMIN_TOKEN)" ]]; then
+    env_set ADMIN_TOKEN "$(openssl rand -hex 24)"
+    log "generated ADMIN_TOKEN"
+  fi
   if [[ "$(monitoring_setting)" == on ]]; then fill_glitchtip_secrets; fi
 }
 
@@ -150,6 +155,7 @@ env_problems() {
   local stream
   stream="$(env_get STREAM_ANSWER | tr '[:upper:]' '[:lower:]' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
   case "$stream" in ""|on|off) ;; *) echo "STREAM_ANSWER must be on or off" ;; esac
+  case "$(env_get GUESTBOOK)" in ""|on|off) ;; *) echo "GUESTBOOK must be on or off" ;; esac
   # 跟後端一樣先去頭尾空白、轉小寫再比(後端 paths.py 接受 " None ")
   local effort
   effort="$(env_get BRAIN_REASONING_EFFORT | tr '[:upper:]' '[:lower:]' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"

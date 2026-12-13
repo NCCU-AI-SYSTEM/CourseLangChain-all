@@ -29,7 +29,7 @@ vi .env                 # 至少填 DATA_SOURCE、OPENAI_BASE_URL、OPENAI_MODEL
 
 | 步驟 | 做什麼 | 重跑時 |
 |---|---|---|
-| init | `.env` 不存在就從 `.env.example` 複製（權限 600）；補 `HOST_UID`、`HOST_GID`；`POSTGRES_PASSWORD` 空白而且資料庫還沒建立時隨機產生 | 只補缺的鍵，不覆寫已有的值 |
+| init | `.env` 不存在就從 `.env.example` 複製（權限 600）；補 `HOST_UID`、`HOST_GID`；`POSTGRES_PASSWORD` 空白而且資料庫還沒建立時隨機產生；`ADMIN_TOKEN` 空白時隨機產生 | 只補缺的鍵，不覆寫已有的值 |
 | build | 建 app、web 映像，標籤是 submodule 的 commit 加上 build 設定的短 hash（例如 `nccu-app:4272536-gpu-f44a2c`） | 標籤已存在就跳過 |
 | models | 依 `models.lock` 下載 HuggingFace 模型（e5、重排），核對版本 | 已有就跳過；版本不符就停下 |
 | data | 依 `data.lock` 核對成品的 sha256，用 ops.deploy 載入資料庫 | 資料庫已是同一版就不匯入 |
@@ -62,6 +62,9 @@ scp -r <部署主機>:<放成品的資料夾>/115-1_20261208-1050 /data/nccu-rel
 | `ASK_MAX_CONCURRENT`、`ASK_MAX_QUEUE` | `1`、`10` | 同時跑 Brain Agent 的上限（對齊 Brain 主機的 `OLLAMA_NUM_PARALLEL`）與排隊上限 |
 | `DEMO_CACHE` | `off` | 示範題快取，展期才開（見 OPERATIONS.md） |
 | `STREAM_ANSWER` | `off` | 答案邊生成邊顯示：草稿先送、最終答案核對後取代（見 OPERATIONS.md） |
+| `GUESTBOOK` | `off` | 專題展留言板，展期才開，展後移除（見 OPERATIONS.md） |
+| `SESSION_LOG`、`SESSION_LOG_RETENTION_DAYS` | `off`、`30` | 對話紀錄：兩個助手每輪寫進 `state/logs/app/sessions/YYYY-MM-DD.jsonl`，輸入框旁顯示告知小字，後台 `/admin` 檢視（見 OPERATIONS.md） |
+| `ADMIN_TOKEN` | init 產生 48 位 hex | 後台 `/admin` 與留言管理的 token，放在 header `X-Admin-Token`；空白或少於 32 字時後台一律拒絕 |
 | `BRAIN_REASONING_EFFORT` | 空白（預設）、`none`、`low`、`medium`、`high` | Brain 的 thinking。空白不送，用端點預設；`none` 關掉，回答快很多（見 OPERATIONS.md） |
 | `SEARCH_DEVICE`、`SEARCH_RERANK` | `auto`（預設） | e5 在 GPU 或 CPU；沒有 GPU 時自動用 CPU、不重排，也不下載重排模型 |
 | `OPENAI_BASE_URL`、`OPENAI_MODEL`、`OPENAI_API_KEY` | 任何 OpenAI 相容端點 | Brain Agent 用的模型 |

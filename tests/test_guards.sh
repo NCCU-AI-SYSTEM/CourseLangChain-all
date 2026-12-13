@@ -510,11 +510,11 @@ probs="$(env_problems)"
 eq "$(grep -c '^PLANNER_TIMEOUT' <<<"$probs")|$(grep -c '^PLANNER_EXTRA must be a JSON object' <<<"$probs")" "0|1" "1.5 seconds fine; broken JSON reported"
 
 section "env_problems: the Brain queue and the demo cache switch"
-printf "${pbase}ASK_MAX_CONCURRENT=2\nASK_MAX_QUEUE=0\nDEMO_CACHE=on\n" > "$ENV_FILE"
+printf "${pbase}ASK_MAX_CONCURRENT=2\nASK_MAX_QUEUE=0\nDEMO_CACHE=on\nGUESTBOOK=on\n" > "$ENV_FILE"
 eq "$(env_problems)" "" "valid values (MAX_QUEUE 0, DEMO_CACHE on): no problems"
-printf "${pbase}ASK_MAX_CONCURRENT=0\nASK_MAX_QUEUE=x\nDEMO_CACHE=yes\n" > "$ENV_FILE"
+printf "${pbase}ASK_MAX_CONCURRENT=0\nASK_MAX_QUEUE=x\nDEMO_CACHE=yes\nGUESTBOOK=maybe\n" > "$ENV_FILE"
 probs="$(env_problems)"
-for key in ASK_MAX_CONCURRENT ASK_MAX_QUEUE DEMO_CACHE; do
+for key in ASK_MAX_CONCURRENT ASK_MAX_QUEUE DEMO_CACHE GUESTBOOK; do
   eq "$(grep -c "^$key must be" <<<"$probs")" 1 "$key out of range or malformed"
 done
 
@@ -596,6 +596,14 @@ eq "$(env_get GLITCHTIP_SECRET_KEY | grep -cE '^[0-9a-f]{64}$')" 1 "GLITCHTIP_SE
 env_set GLITCHTIP_DB_PASSWORD keepme; env_set GLITCHTIP_SECRET_KEY keepkey
 r="$(run fill_defaults)"
 eq "$(rc_of "$r")|$(env_get GLITCHTIP_DB_PASSWORD)|$(env_get GLITCHTIP_SECRET_KEY)" "0|keepme|keepkey" "existing values kept"
+
+section "init: ADMIN_TOKEN generated once, 48 hex"
+printf 'COMPOSE_PROJECT_NAME=nccu\nHOST_UID=1000\nHOST_GID=1000\nPOSTGRES_PASSWORD=x\nMONITORING=off\nADMIN_TOKEN=\n' > "$ENV_FILE"
+r="$(FAKE_NO_VOLUMES=1 run fill_defaults)"
+eq "$(rc_of "$r")|$(env_get ADMIN_TOKEN | grep -cE '^[0-9a-f]{48}$')" "0|1" "empty: generated, 48 hex"
+env_set ADMIN_TOKEN keeptoken
+r="$(run fill_defaults)"
+eq "$(rc_of "$r")|$(env_get ADMIN_TOKEN)" "0|keeptoken" "existing token kept"
 
 section "env_problems: the containers never run as root"
 for pair in "0 1010" "1010 0"; do

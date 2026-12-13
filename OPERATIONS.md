@@ -94,11 +94,22 @@ nvidia-smi
 ## 排隊與示範題快取
 
 - Brain 主機一次只算一個請求。後端同時最多跑 `ASK_MAX_CONCURRENT` 題（預設 1），其他人先進先出排隊，畫面顯示前面還有幾人、約幾秒；已有 `ASK_MAX_QUEUE` 個在排隊（預設 10）時回「目前使用的人比較多，請稍後再試。」。Brain 主機改了 `OLLAMA_NUM_PARALLEL` 時，這裡跟著改。關分頁、按停止、斷線都會立刻讓出名額。`/api/health` 的 `ask` 看執行中、排隊中與平均秒數。
+- 對話紀錄與後台：`.env` 設 `SESSION_LOG=on` 後 `./deploy.sh up`（或 update）讓 app 重建。選課助理每輪由後端記，AI 助手（後端是合作者的服務）由前端在每輪完成後送到 `POST /api/session-log/assistant`（限 48 KB、每 session 每分鐘 20 次、全站每分鐘 60 次）。檔案在 `state/logs/app/sessions/YYYY-MM-DD.jsonl`，保留 30 天，每天檔案上限 200 MB、可用空間少於 1 GB 時不寫。session id 只存雜湊；上傳成績單或連了 Moodle 的 session，那輪只留問題與旗標，答案以「含個人資料，未記錄」取代；問題裡的學號、email、手機號碼遮掉。檢視：開 `/<網址>/admin`（不從任何頁面連過去），輸入 `.env` 的 `ADMIN_TOKEN`；列表可篩助手別與日期，點進去依時間重現對話。錯的 token 每個來源 10 分鐘 5 次、全站 30 次後回 429，對的 token 不受影響。換 token：清空 `ADMIN_TOKEN` 跑 `./deploy.sh init` 再 `up`。
 - 示範題快取：`.env` 設 `DEMO_CACHE=on` 後 `./deploy.sh up`（或 update）讓 app 重建。對話第一輪問示範題（後端 `ops/demo_questions.txt`）就重播 `state/demo_cache/` 裡錄好的回答，約 4 秒，不呼叫 Brain 與規劃器、不排隊；首頁多出示範題按鈕。有上傳修課資料、連了 Moodle、課表有課，或第二輪以後，照常回答。nccu-app 唯讀掛載這個目錄，只重播；沒有快取的題目照常回答，不會錄。
 - 產生快取用一次性容器 nccu-demo-cache（app 映像、app 的整組設定，快取目錄可寫；GPU 機器上一樣用 GPU，多佔約 3 GiB VRAM，跑完就釋放）。會呼叫 Brain 與規劃器，每題一次，一次最多 12 題，啟動時要先載入檢索約一兩分鐘。先確認沒有人在用、Brain 主機沒有其他工作（它有自己的排隊，不會排在線上請求後面），再跑：
   `docker compose run --rm nccu-demo-cache rebuild`（`--only 2,5` 只重錄幾題）；`docker compose run --rm nccu-demo-cache list` 看每題有沒有快取，`clear` 全刪。答案出錯或被核對更正的那題不會存，輸出的 log 有 `demo cache recording` 與原因。錄完不用重啟 nccu-app，下一個請求就讀得到。
 - 換資料包或學期後舊快取自動失效（快取鍵含 contract 版本、學期與成品雜湊），要再跑一次 rebuild。
 - 展期結束改回 `DEMO_CACHE=off`；`state/demo_cache/` 可留著，關閉時不讀。
+
+## 專題展留言板
+
+- `.env` 設 `GUESTBOOK=on` 後 `./deploy.sh up`（或 update）讓 app 重建。首頁出現「留言給我們」按鈕與留言牆（跑馬燈與泡泡，約 10 秒更新一次）；兩個助手頁沒有任何留言元件。`GUESTBOOK=off`（預設）時 `/api/guestbook` 全部回 404，前端探測到 404 就完全不顯示。
+- 留言存在 `state/logs/app/guestbook.jsonl`（容器內 `/logs/guestbook.jsonl`，app 只有這個目錄可寫）。一行一筆，`msg` 是留言（IP 與 session 只存雜湊），`hide` 是隱藏或取消隱藏的紀錄；重啟後從檔案還原。最多 2000 則。
+- 限制：暱稱最多 12 字、留言最多 60 字；同一 session 30 秒 1 則、最多 5 則；同一 IP 10 分鐘 10 則；全站 5 分鐘 40 則。IP 取 `X-Forwarded-For` 由右往左第一個公開位址（gateway 的 nginx 把真正來源加在最右邊，用戶端自己偽造的值在左邊）。網址、HTML 標籤、攻擊字串與常見中英文髒話會被擋，回「這則留言無法顯示」。
+- 下架一則留言（需要 `.env` 的 `ADMIN_TOKEN`；沒設一律 403）：
+  `curl -s -X POST -H "X-Admin-Token: $ADMIN_TOKEN" http://127.0.0.1:<gateway 埠>/api/guestbook/<id>/hide`（`unhide` 取消）。
+  列出全部含已隱藏的：`curl -s -H "X-Admin-Token: $ADMIN_TOKEN" .../api/guestbook/admin`。id 在這個列表裡，也可以直接看 `guestbook.jsonl`。
+- 展後移除：`.env` 改回 `GUESTBOOK=off` 後重建 app，首頁與 API 立即消失；`guestbook.jsonl` 想留就留、想刪就刪。要連程式一起拿掉：後端刪 `routers/guestbook.py`、`utils/guestbook.py`、`tests/test_guestbook.py` 與 `app.py` 裡的 `include_router` 那兩行；前端刪 `src/components/guestbook/`、`src/composables/useGuestbook.ts` 與 `Landing.vue` 裡的幾行；這個 repo 刪 `compose.yml` 的 `GUESTBOOK`、`ADMIN_TOKEN` 兩行與本節。
 
 ## Brain 的 thinking
 
