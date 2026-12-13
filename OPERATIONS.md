@@ -410,3 +410,9 @@ tail -f state/cd/cd.log
 | 收到 CD 的需要人處理 | 見「自動部署」的通知表 |
 | smoke 說 app 的 log 檔不能寫 | `docker compose exec nccu-app id` 要是部署帳號的 uid；`ls -ld state/logs/app` 要是部署帳號、700；重跑 `./deploy.sh init` |
 | 收不到通知信 | `docker compose logs --tail 100 nccu-glitchtip`；`GLITCHTIP_EMAIL_URL` 空白時信只印在這裡 |
+
+## 答案邊生成邊顯示
+
+- `.env` 的 `STREAM_ANSWER=on` 時，選課助理生成答案的過程中先送草稿：只送過了後端送出閘門的完整行，畫面淡色標示「核對課程資料中」。最終答案照樣經過完整核對（課號與課程屬性、衝堂、系統提示、工具呼叫文字、外部連結）後整段送出，取代草稿。工具呼叫的文字與系統提示片段不會出現在草稿裡；遇到可疑的內容閘門就停送，畫面停在已送出的部分等最終答案。
+- 切換：改 `.env` 後 `./deploy.sh init`，再 `./deploy.sh up` 讓 nccu-app 重建。改回 `off` 就是一次送出整段答案。
+- 示範題快取不受影響：錄製只存最終答案；開著時重播會把最終答案切成幾段完整行先當草稿播，總長不變。
