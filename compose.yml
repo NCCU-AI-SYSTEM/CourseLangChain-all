@@ -110,6 +110,14 @@ services:
       SEARCH_FALLBACK_COOLDOWN: ${SEARCH_FALLBACK_COOLDOWN:-300}
       AGENT_TIMEOUT_SEC: ${AGENT_TIMEOUT_SEC:-600}
       AGENT_MAX_STEPS: ${AGENT_MAX_STEPS:-8}
+      # 同時跑 Brain 的上限（對齊 Brain 主機的 OLLAMA_NUM_PARALLEL），其他人排隊、畫面顯示前面還有幾人；
+      # 排隊的已有 ASK_MAX_QUEUE 個時立刻回忙碌訊息（0 = 不排隊）
+      ASK_MAX_CONCURRENT: ${ASK_MAX_CONCURRENT:-1}
+      ASK_MAX_QUEUE: ${ASK_MAX_QUEUE:-10}
+      # 示範題快取（on / off，預設 off，展期才開）：對話第一輪問示範題就重播錄好的回答，不呼叫 Brain、不排隊。
+      # 快取檔在 state/demo_cache；重新產生見 OPERATIONS.md
+      DEMO_CACHE: ${DEMO_CACHE:-off}
+      DEMO_CACHE_DIR: /state/demo_cache
       MOODLE_MCP_URL: ${MOODLE_MCP_URL:-}
       # Moodle MCP 工具的白名單（逗號分隔）；空白就用後端 tools/mcp_tools.py 的預設名單（只有唯讀工具）
       MOODLE_TOOL_ALLOWLIST: ${MOODLE_TOOL_ALLOWLIST:-}
@@ -135,8 +143,9 @@ services:
       # 線上的 contract.yaml 放 state/contract/（不進 git），ops.deploy 換成品時原子替換。
       # 掛整個目錄而不是單檔，替換後重啟就讀得到，不必 force-recreate。
       - ./state/contract:/state/contract:ro
-      # 唯一可寫的掛載：app 的 log（屬部署帳號，700）
+      # 可寫的掛載只有這兩個：app 的 log 與示範題快取（都屬部署帳號，700）
       - ./state/logs/app:/logs
+      - ./state/demo_cache:/state/demo_cache
       - ${HF_CACHE_DIR:?HF_CACHE_DIR 未設定}:/hf:ro
     # 映像預設的 CMD 是 main.py（命令列對話），服務要跑 app.py
     command: ["python", "app.py"]

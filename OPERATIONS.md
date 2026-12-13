@@ -91,6 +91,15 @@ nvidia-smi
    - `up` 時舊的 compose 會照 snapshot 裡舊 init 寫的 planner profile 重新建 nccu-ollama。回滾不會跑 `./deploy.sh models`：e4b 要還在 `OLLAMA_DIR`，不在的話 nccu-ollama 起得來，但規劃器每題都失敗，舊版會改用原句與規則搜尋（舊版的行為），要補就在回滾後跑一次 `./deploy.sh models`。ollama 映像（compose 釘了 digest）不在時，`up` 會重新下載，主機要能連外。
 5. 新版穩定、確定不會再回滾到有 nccu-ollama 的版本之後，才手動清掉：`.env` 的 `OLLAMA_DIR` 行、`OLLAMA_DIR` 指的目錄（e4b 約 6.6 GB）、`docker image rm` 舊的 ollama 映像。
 
+## 排隊與示範題快取
+
+- Brain 主機一次只算一個請求。後端同時最多跑 `ASK_MAX_CONCURRENT` 題（預設 1），其他人先進先出排隊，畫面顯示前面還有幾人、約幾秒；已有 `ASK_MAX_QUEUE` 個在排隊（預設 10）時回「目前使用的人比較多，請稍後再試。」。Brain 主機改了 `OLLAMA_NUM_PARALLEL` 時，這裡跟著改。關分頁、按停止、斷線都會立刻讓出名額。`/api/health` 的 `ask` 看執行中、排隊中與平均秒數。
+- 示範題快取：`.env` 設 `DEMO_CACHE=on` 後 `./deploy.sh up`（或 update）讓 app 重建。對話第一輪問示範題（後端 `ops/demo_questions.txt`）就重播 `state/demo_cache/` 裡錄好的回答，約 4 秒，不呼叫 Brain 與規劃器、不排隊；首頁多出示範題按鈕。有上傳修課資料、連了 Moodle、課表有課，或第二輪以後，照常回答。
+- 產生快取（會呼叫 Brain 與規劃器，每題一次，一次最多 12 題）：先確認沒有人在用、Brain 主機沒有其他 GPU 工作，再跑
+  `docker compose exec nccu-app python -m ops.demo_cache rebuild`；`list` 看每題有沒有快取，`clear` 全刪。答案出錯或被核對更正的那題不會存，log 的 `demo cache recording` 有原因。
+- 換資料包或學期後舊快取自動失效（快取鍵含 contract 版本、學期與成品雜湊），要再跑一次 rebuild。沒有快取的示範題照常回答，答完自動錄下。
+- 展期結束改回 `DEMO_CACHE=off`；`state/demo_cache/` 可留著，關閉時不讀。
+
 ## 資料成品
 
 ```bash

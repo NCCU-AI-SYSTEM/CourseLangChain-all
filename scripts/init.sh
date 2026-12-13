@@ -109,6 +109,7 @@ make_dirs() {
   state_subdir logs/app 700
   state_subdir releases 700
   state_subdir snapshots 700
+  state_subdir demo_cache 700     # 示範題快取：app 以部署帳號寫入
   d="$(abs_path "$(env_get HF_CACHE_DIR)")"
   if [[ ! -d "$d" ]]; then
     mkdir -p "$d"
@@ -144,6 +145,7 @@ env_problems() {
   fi
   case "$(env_get SEARCH_DEVICE)" in ""|auto|cuda|cpu) ;; *) echo "SEARCH_DEVICE must be auto, cuda or cpu" ;; esac
   case "$(env_get SEARCH_RERANK)" in ""|auto|on|off) ;; *) echo "SEARCH_RERANK must be auto, on or off" ;; esac
+  case "$(env_get DEMO_CACHE)" in ""|on|off) ;; *) echo "DEMO_CACHE must be on or off" ;; esac
   [[ -n "$(env_get OPENAI_BASE_URL)" ]] || echo "OPENAI_BASE_URL is empty (Brain Agent endpoint)"
   [[ -n "$(env_get OPENAI_MODEL)" ]] || echo "OPENAI_MODEL is empty"
   [[ -n "$(env_get PLANNER_BASE_URL)" ]] || echo "PLANNER_BASE_URL is empty (the planner's endpoint; the address lives only in this .env)"
