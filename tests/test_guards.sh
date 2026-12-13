@@ -597,6 +597,14 @@ env_set GLITCHTIP_DB_PASSWORD keepme; env_set GLITCHTIP_SECRET_KEY keepkey
 r="$(run fill_defaults)"
 eq "$(rc_of "$r")|$(env_get GLITCHTIP_DB_PASSWORD)|$(env_get GLITCHTIP_SECRET_KEY)" "0|keepme|keepkey" "existing values kept"
 
+section "init: ADMIN_TOKEN generated once, 48 hex"
+printf 'COMPOSE_PROJECT_NAME=nccu\nHOST_UID=1000\nHOST_GID=1000\nPOSTGRES_PASSWORD=x\nMONITORING=off\nADMIN_TOKEN=\n' > "$ENV_FILE"
+r="$(FAKE_NO_VOLUMES=1 run fill_defaults)"
+eq "$(rc_of "$r")|$(env_get ADMIN_TOKEN | grep -cE '^[0-9a-f]{48}$')" "0|1" "empty: generated, 48 hex"
+env_set ADMIN_TOKEN keeptoken
+r="$(run fill_defaults)"
+eq "$(rc_of "$r")|$(env_get ADMIN_TOKEN)" "0|keeptoken" "existing token kept"
+
 section "env_problems: the containers never run as root"
 for pair in "0 1010" "1010 0"; do
   read -r u g <<<"$pair"
