@@ -77,7 +77,8 @@ services:
       - "127.0.0.1:${APP_PORT:-18010}:8000"
     extra_hosts:
       - "host.docker.internal:host-gateway"   # 讓 OPENAI_BASE_URL 能指到主機上的服務
-    environment:
+    # nccu-demo-cache 沿用這一整組（&app-env），錄示範題時的 Brain、規劃器、檢索設定和線上一樣
+    environment: &app-env
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@nccu-postgres:5432/academic
       CONTRACT_PATH: /state/contract/contract.yaml
       # Brain Agent：任何 OpenAI 相容端點
@@ -115,7 +116,7 @@ services:
       ASK_MAX_CONCURRENT: ${ASK_MAX_CONCURRENT:-1}
       ASK_MAX_QUEUE: ${ASK_MAX_QUEUE:-10}
       # 示範題快取（on / off，預設 off，展期才開）：對話第一輪問示範題就重播錄好的回答，不呼叫 Brain、不排隊。
-      # 快取檔在 state/demo_cache；重新產生見 OPERATIONS.md
+      # 快取檔在 state/demo_cache，這裡唯讀、只重播；錄製用下面的 nccu-demo-cache（見 OPERATIONS.md）
       DEMO_CACHE: ${DEMO_CACHE:-off}
       DEMO_CACHE_DIR: /state/demo_cache
       MOODLE_MCP_URL: ${MOODLE_MCP_URL:-}
@@ -143,12 +144,41 @@ services:
       # 線上的 contract.yaml 放 state/contract/（不進 git），ops.deploy 換成品時原子替換。
       # 掛整個目錄而不是單檔，替換後重啟就讀得到，不必 force-recreate。
       - ./state/contract:/state/contract:ro
-      # 可寫的掛載只有這兩個：app 的 log 與示範題快取（都屬部署帳號，700）
+      # 唯一可寫的掛載：app 的 log（屬部署帳號，700）
       - ./state/logs/app:/logs
-      - ./state/demo_cache:/state/demo_cache
+      # 示範題快取：唯讀，只重播
+      - ./state/demo_cache:/state/demo_cache:ro
       - ${HF_CACHE_DIR:?HF_CACHE_DIR 未設定}:/hf:ro
     # 映像預設的 CMD 是 main.py（命令列對話），服務要跑 app.py
     command: ["python", "app.py"]
+
+  # 一次性容器：錄示範題快取（後端 ops.demo_cache）。線上的 nccu-app 唯讀掛載 state/demo_cache，只有這裡可寫。
+  # 用 app 映像與 app 的整組設定，在容器裡自己載入檢索、建 Agent 問一次（GPU 機器上和 app 一樣用 GPU）：
+  #   docker compose run --rm nccu-demo-cache rebuild | list | clear
+  # 沒有網路別名，線上 nginx 解析不到它。
+  nccu-demo-cache:
+    image: ${COMPOSE_PROJECT_NAME:-nccu}-app:${APP_TAG:?APP_TAG 未設定，先跑 ./deploy.sh init}
+    profiles: [ops]
+    user: "${HOST_UID:?HOST_UID 未設定}:${HOST_GID:?HOST_GID 未設定}"
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      nccu-postgres:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      <<: *app-env
+      DEMO_CACHE: "on"
+      # 一次性的行程：不預載 CPU 備援（省 2 GiB RAM），log 只到 stdout
+      SEARCH_CPU_FALLBACK: "off"
+      LOG_DIR: ""
+    volumes:
+      - ./state/contract:/state/contract:ro
+      - ./state/demo_cache:/state/demo_cache
+      - ${HF_CACHE_DIR:?HF_CACHE_DIR 未設定}:/hf:ro
+    entrypoint: ["python", "-m", "ops.demo_cache"]
 
   # 一次性容器：用 app 映像跑 ops.deploy（載入或換資料成品）。由 ./deploy.sh data 呼叫。
   nccu-ops:

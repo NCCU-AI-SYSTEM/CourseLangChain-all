@@ -7,3 +7,6 @@ services:
       args:
         # uv sync 之後從 PyTorch 的 cu130 index 換成同版號的 CUDA torch（RTX 50 系列是 sm_120，要 CUDA 12.8 以上）
         TORCH_CUDA: cu130
+  # 錄示範題快取和線上一樣用 GPU（e5 fp16、重排），排序才會是來賓看到的
+  nccu-demo-cache:
+    gpus: all

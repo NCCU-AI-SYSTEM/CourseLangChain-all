@@ -94,10 +94,10 @@ nvidia-smi
 ## 排隊與示範題快取
 
 - Brain 主機一次只算一個請求。後端同時最多跑 `ASK_MAX_CONCURRENT` 題（預設 1），其他人先進先出排隊，畫面顯示前面還有幾人、約幾秒；已有 `ASK_MAX_QUEUE` 個在排隊（預設 10）時回「目前使用的人比較多，請稍後再試。」。Brain 主機改了 `OLLAMA_NUM_PARALLEL` 時，這裡跟著改。關分頁、按停止、斷線都會立刻讓出名額。`/api/health` 的 `ask` 看執行中、排隊中與平均秒數。
-- 示範題快取：`.env` 設 `DEMO_CACHE=on` 後 `./deploy.sh up`（或 update）讓 app 重建。對話第一輪問示範題（後端 `ops/demo_questions.txt`）就重播 `state/demo_cache/` 裡錄好的回答，約 4 秒，不呼叫 Brain 與規劃器、不排隊；首頁多出示範題按鈕。有上傳修課資料、連了 Moodle、課表有課，或第二輪以後，照常回答。
-- 產生快取（會呼叫 Brain 與規劃器，每題一次，一次最多 12 題）：先確認沒有人在用、Brain 主機沒有其他 GPU 工作，再跑
-  `docker compose exec nccu-app python -m ops.demo_cache rebuild`；`list` 看每題有沒有快取，`clear` 全刪。答案出錯或被核對更正的那題不會存，log 的 `demo cache recording` 有原因。
-- 換資料包或學期後舊快取自動失效（快取鍵含 contract 版本、學期與成品雜湊），要再跑一次 rebuild。沒有快取的示範題照常回答，答完自動錄下。
+- 示範題快取：`.env` 設 `DEMO_CACHE=on` 後 `./deploy.sh up`（或 update）讓 app 重建。對話第一輪問示範題（後端 `ops/demo_questions.txt`）就重播 `state/demo_cache/` 裡錄好的回答，約 4 秒，不呼叫 Brain 與規劃器、不排隊；首頁多出示範題按鈕。有上傳修課資料、連了 Moodle、課表有課，或第二輪以後，照常回答。nccu-app 唯讀掛載這個目錄，只重播；沒有快取的題目照常回答，不會錄。
+- 產生快取用一次性容器 nccu-demo-cache（app 映像、app 的整組設定，快取目錄可寫；GPU 機器上一樣用 GPU，多佔約 3 GiB VRAM，跑完就釋放）。會呼叫 Brain 與規劃器，每題一次，一次最多 12 題，啟動時要先載入檢索約一兩分鐘。先確認沒有人在用、Brain 主機沒有其他工作（它有自己的排隊，不會排在線上請求後面），再跑：
+  `docker compose run --rm nccu-demo-cache rebuild`（`--only 2,5` 只重錄幾題）；`docker compose run --rm nccu-demo-cache list` 看每題有沒有快取，`clear` 全刪。答案出錯或被核對更正的那題不會存，輸出的 log 有 `demo cache recording` 與原因。錄完不用重啟 nccu-app，下一個請求就讀得到。
+- 換資料包或學期後舊快取自動失效（快取鍵含 contract 版本、學期與成品雜湊），要再跑一次 rebuild。
 - 展期結束改回 `DEMO_CACHE=off`；`state/demo_cache/` 可留著，關閉時不讀。
 
 ## 資料成品
