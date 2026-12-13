@@ -518,6 +518,18 @@ for key in ASK_MAX_CONCURRENT ASK_MAX_QUEUE DEMO_CACHE; do
   eq "$(grep -c "^$key must be" <<<"$probs")" 1 "$key out of range or malformed"
 done
 
+section "env_problems: the Brain's thinking switch"
+for v in none low medium high; do
+  printf "${pbase}BRAIN_REASONING_EFFORT=$v\n" > "$ENV_FILE"
+  eq "$(env_problems)" "" "BRAIN_REASONING_EFFORT=$v: no problems"
+done
+printf "${pbase}BRAIN_REASONING_EFFORT=NONE\n" > "$ENV_FILE"
+eq "$(env_problems)" "" "upper case accepted, like the backend"
+printf "${pbase}BRAIN_REASONING_EFFORT=off\n" > "$ENV_FILE"
+eq "$(grep -c '^BRAIN_REASONING_EFFORT must be' <<<"$(env_problems)")" 1 "BRAIN_REASONING_EFFORT=off reported (the backend would refuse to start)"
+app_env="$(awk '/^  nccu-app:/{on=1; next} on && /^  [a-z]/{exit} on' "$HERE/../compose.yml")"
+eq "$(grep -c '^      BRAIN_REASONING_EFFORT: ${BRAIN_REASONING_EFFORT:-}$' <<<"$app_env")" 1 "passed to nccu-app (and nccu-demo-cache through &app-env), blank by default"
+
 section "env_problems: the planner endpoint is required"
 printf "OPENAI_BASE_URL=x\nOPENAI_MODEL=y\nDATA_SOURCE=/d\nHF_CACHE_DIR=/h\nCOMPOSE_PROJECT_NAME=nccu-test\nPLANNER_BASE_URL=\n" > "$ENV_FILE"
 probs="$(env_problems)"
