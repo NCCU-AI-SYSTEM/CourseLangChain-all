@@ -61,6 +61,11 @@ fill_defaults() {
     env_set POSTGRES_PASSWORD "$(openssl rand -hex 24)"
     log "generated POSTGRES_PASSWORD"
   fi
+  # the admin page's token (session transcripts, guestbook moderation); rotating it only logs admins out
+  if [[ -z "$(env_get ADMIN_TOKEN)" ]]; then
+    env_set ADMIN_TOKEN "$(openssl rand -hex 24)"
+    log "generated ADMIN_TOKEN"
+  fi
   if [[ "$(monitoring_setting)" == on ]]; then fill_glitchtip_secrets; fi
 }
 
