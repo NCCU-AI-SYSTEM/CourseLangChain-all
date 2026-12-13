@@ -188,6 +188,8 @@ error log 只留 `crit` 以上。nginx 在 `error` 等級記上游錯誤（連�
 | `status` 502 | 連不上 nccu-app（容器停了、重建中），或後端回到一半斷線 | `docker compose ps nccu-app`；用同一個 `request_id` 在 `docker compose logs --tail 200 nccu-app` 找，找不到就是請求沒進到後端 |
 | `status` 504 | 後端超過 nginx 的讀取逾時（`proxy_read_timeout` 900 秒） | nccu-app 的 log；`AGENT_TIMEOUT_SEC` 不要大於這個值 |
 
+gateway 到 nccu-app 的連線會重用（`gateway/nginx.conf` 最上面的 `upstream nccu_app`，`keepalive`）。`proxy_pass` 帶變數時 nginx 每個請求新開一條 TCP，持續 800 req/s 以上會把暫用埠耗盡，`/api/*` 間歇 502（2026/12/14 發生過）。upstream 的 `server ... resolve` 讓 nginx 啟動時不解析名稱，所以 nccu-app 沒起來時 gateway 照樣啟動；app 重建後也會重新解析（`resolver_timeout 2s` 讓「啟動時 app 還不存在」的情況很快就跟上，不加要等將近 30 秒）。`keepalive_timeout 4s` 要小於 uvicorn 的 `timeout_keep_alive`（5 秒）。`/assistant-api/` 仍是變數寫法，沒有重用連線。
+
 真的需要 nginx 的錯誤原文時，只在測試組把 `error_log` 暫時改成 `error`，查完改回並重建該組；不要在正式組改，因為 `docker logs` 無法只刪掉其中幾行。
 
 ## 處室文件系統（AI 助手）
